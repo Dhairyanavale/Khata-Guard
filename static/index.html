@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KhataGuard (Sandbox)</title>
+  <style>
+    :root {
+      --bg: #f6f8fb; --card: #fff; --ink: #17202a; --muted: #5d6d7e;
+      --accent: #0f766e; --accent-soft: #e6f4f1;
+      --danger: #b91c1c; --danger-soft: #fee2e2;
+      --warn: #b45309; --warn-soft: #fef3c7;
+      --border: #e2e8f0;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--ink); }
+    header { background: var(--card); border-bottom: 1px solid var(--border); padding: 14px 20px; display: flex; justify-content: space-between; align-items: center; }
+    header h1 { margin: 0; font-size: 18px; color: var(--accent); }
+    .sandbox-pill { background: var(--warn-soft); color: var(--warn); font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 99px; }
+    .container { max-width: 1100px; margin: 20px auto; padding: 0 16px; display: grid; grid-template-columns: 2fr 1fr; gap: 16px; }
+    @media (max-width: 860px) { .container { grid-template-columns: 1fr; } }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+    .tab-btn { padding: 8px 14px; border: 1px solid var(--border); background: #fff; border-radius: 6px; cursor: pointer; font-weight: 600; }
+    .tab-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    label { font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px; }
+    input, select, button { width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; font-size: 14px; }
+    button.primary { background: var(--accent); color: #fff; border: none; font-weight: 600; cursor: pointer; margin-top: 10px; }
+    button.secondary { background: #fff; color: var(--accent); border: 1px solid var(--accent); font-weight: 600; cursor: pointer; margin-top: 8px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--border); }
+    .badge { padding: 2px 8px; border-radius: 99px; font-size: 11px; font-weight: 700; display: inline-block; }
+    .APPROVED_SANDBOX { background: var(--accent-soft); color: var(--accent); }
+    .BLOCKED { background: var(--danger-soft); color: var(--danger); }
+    .UNVERIFIED { background: var(--warn-soft); color: var(--warn); }
+    .calc-display { width: 100%; font-size: 22px; text-align: right; padding: 10px; margin-bottom: 10px; background: #f8fafc; }
+    .calc-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+    .calc-grid button { padding: 12px; font-weight: 600; cursor: pointer; background: #f1f5f9; border: 1px solid var(--border); }
+    .kpi-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 12px; }
+    .kpi { background: #f8fafc; border: 1px solid var(--border); border-radius: 8px; padding: 10px; }
+    .kpi .val { font-size: 18px; font-weight: 700; color: var(--accent); }
+    .small { font-size: 12px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>KhataGuard</h1>
+      <div class="small" id="chainBadge">Audit Chain: checking...</div>
+    </div>
+    <span class="sandbox-pill">SANDBOX — No Live Money Movement</span>
+  </header>
+
+  <div class="container">
+    <main>
+      <div class="kpi-row">
+        <div class="kpi"><div class="small">Weekly Budget Cap</div><div class="val" id="kpiCap">₹0</div></div>
+        <div class="kpi"><div class="small">Approved (Sandbox)</div><div class="val" id="kpiSpent">₹0</div></div>
+        <div class="kpi"><div class="small">Remaining</div><div class="val" id="kpiRem">₹0</div></div>
+      </div>
+
+      <div class="tabs">
+        <button class="tab-btn active" onclick="showTab('queue', this)">Invoice & PO Queue</button>
+        <button class="tab-btn" onclick="showTab('upload', this)">OCR / Photo Intake</button>
+        <button class="tab-btn" onclick="showTab('audit', this)">Audit Log</button>
+      </div>
+
+      <section id="tab-queue" class="card">
+        <h3 style="margin-top:0">Submit Invoice (Rules Gate + Sandbox Beneficiary Lock)</h3>
+        <div class="grid-2">
+          <div><label>Invoice ID</label><input id="invId" placeholder="INV-2026-001" /></div>
+          <div><label>PO ID</label><input id="poId" placeholder="PO-101" /></div>
+          <div><label>Supplier ID</label><input id="supId" placeholder="SUP-001" /></div>
+          <div><label>Amount (₹)</label><input id="invAmt" type="number" placeholder="12500" /></div>
+          <div><label>Bank Account (Sandbox Lock)</label><input id="bankAcc" placeholder="123456789012" /></div>
+          <div><label>Due / Expiry Date</label><input id="dueDate" type="date" /></div>
+        </div>
+        <button class="primary" onclick="submitInvoice()">Run & Save</button>
+        <button class="secondary" onclick="runReplay()">Run 5-Case Replay</button>
+
+        <h3 style="margin-top:20px">Processed Invoices</h3>
+        <table>
+          <thead><tr><th>ID</th><th>PO</th><th>Amount</th><th>Status</th><th>Reason</th></tr></thead>
+          <tbody id="invTable"></tbody>
+        </table>
+      </section>
+
+      <section id="tab-upload" class="card" style="display:none">
+        <h3 style="margin-top:0">Indian Bill / Photo Upload (Quarantined as UNVERIFIED)</h3>
+        <p class="small">English, Hindi, Marathi scans/photos stay <b>UNVERIFIED</b> until manually checked against PO and payee details.</p>
+        <div class="grid-2">
+          <div><label>Language Hint</label>
+            <select id="langHint">
+              <option value="auto">Auto (eng+hin+mar)</option>
+              <option value="eng">English</option>
+              <option value="hin">Hindi</option>
+              <option value="mar">Marathi</option>
+            </select>
+          </div>
+          <div><label>Optional PO ID</label><input id="upPoId" placeholder="PO-101" /></div>
+        </div>
+        <div style="margin-top:10px">
+          <label>Select Image / Camera Photo</label>
+          <input id="scanFile" type="file" accept="image/*" capture="environment" />
+        </div>
+        <button class="primary" onclick="uploadScan()">Upload & Quarantine Draft</button>
+        <p id="uploadMsg" class="small" style="margin-top:8px"></p>
+      </section>
+
+      <section id="tab-audit" class="card" style="display:none">
+        <h3 style="margin-top:0">Immutable SHA-256 Audit Log</h3>
+        <table>
+          <thead><tr><th>#</th><th>Time</th><th>Action</th><th>Hash</th></tr></thead>
+          <tbody id="auditTable"></tbody>
+        </table>
+      </section>
+    </main>
+
+    <aside>
+      <div class="card">
+        <h3 style="margin-top:0">Calculator</h3>
+        <input id="calcDisp" class="calc-display" readonly value="0" />
+        <div class="calc-grid">
+          <button onclick="calcKey('7')">7</button><button onclick="calcKey('8')">8</button><button onclick="calcKey('9')">9</button><button onclick="calcKey('/')">/</button>
+          <button onclick="calcKey('4')">4</button><button onclick="calcKey('5')">5</button><button onclick="calcKey('6')">6</button><button onclick="calcKey('*')">*</button>
+          <button onclick="calcKey('1')">1</button><button onclick="calcKey('2')">2</button><button onclick="calcKey('3')">3</button><button onclick="calcKey('-')">-</button>
+          <button onclick="calcKey('0')">0</button><button onclick="calcKey('.')">.</button><button onclick="calcClear()">C</button><button onclick="calcKey('+')">+</button>
+        </div>
+        <button class="primary" onclick="calcEval()">= Calculate</button>
+        <button class="secondary" onclick="sendToAmount()">Copy to Invoice Amount</button>
+      </div>
+    </aside>
+  </div>
+
+  <script>
+    function showTab(name, btn) {
+      document.querySelectorAll('main section').forEach(s => s.style.display = 'none');
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById('tab-' + name).style.display = 'block';
+      btn.classList.add('active');
+      if (name === 'audit') loadAudit();
+    }
+
+    async function loadDashboard() {
+      const res = await fetch('/api/dashboard');
+      const d = await res.json();
+      document.getElementById('kpiCap').textContent = '₹' + d.budget_cap.toLocaleString('en-IN');
+      document.getElementById('kpiSpent').textContent = '₹' + d.weekly_spent.toLocaleString('en-IN');
+      document.getElementById('kpiRem').textContent = '₹' + (d.budget_cap - d.weekly_spent).toLocaleString('en-IN');
+      document.getElementById('chainBadge').textContent =
+        'Audit Chain: ' + (d.audit_chain.valid ? 'VALID (' + d.audit_chain.total + ')' : 'BROKEN');
+      document.getElementById('invTable').innerHTML = d.invoices.map(i =>
+        `<tr><td>${i.invoice_id}</td><td>${i.po_id || '-'}</td><td>₹${i.amount}</td><td><span class="badge ${i.status}">${i.status}</span></td><td>${i.reason}</td></tr>`
+      ).join('');
+    }
+
+    async function submitInvoice() {
+      const payload = {
+        invoice_id: document.getElementById('invId').value.trim(),
+        po_id: document.getElementById('poId').value.trim() || null,
+        supplier_id: document.getElementById('supId').value.trim() || null,
+        amount: parseFloat(document.getElementById('invAmt').value || '0'),
+        bank_account: document.getElementById('bankAcc').value.trim() || null,
+        due_date: document.getElementById('dueDate').value || null,
+      };
+      if (!payload.invoice_id) return alert('Enter an Invoice ID');
+      await fetch('/api/invoices', {
+        method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload)
+      });
+      loadDashboard();
+    }
+
+    async function runReplay() {
+      await fetch('/api/replay-rp1', { method: 'POST' });
+      loadDashboard();
+    }
+
+    async function uploadScan() {
+      const f = document.getElementById('scanFile').files[0];
+      if (!f) return alert('Choose an image first');
+      const fd = new FormData();
+      fd.append('file', f);
+      fd.append('lang_hint', document.getElementById('langHint').value);
+      fd.append('po_id', document.getElementById('upPoId').value.trim());
+      const res = await fetch('/api/invoices/upload', { method: 'POST', body: fd });
+      const data = await res.json();
+      document.getElementById('uploadMsg').textContent = `Uploaded ${data.invoice_id} → ${data.status} (${data.reason})`;
+      loadDashboard();
+    }
+
+    async function loadAudit() {
+      const res = await fetch('/api/audit');
+      const d = await res.json();
+      document.getElementById('auditTable').innerHTML = d.entries.map(e =>
+        `<tr><td>${e.id}</td><td>${e.ts.slice(11,19)}</td><td>${e.action}</td><td><code>${e.entry_hash.slice(0,12)}…</code></td></tr>`
+      ).join('');
+    }
+
+    let calcBuf = '';
+    function calcRender() { document.getElementById('calcDisp').value = calcBuf || '0'; }
+    function calcKey(k) { calcBuf += k; calcRender(); }
+    function calcClear() { calcBuf = ''; calcRender(); }
+    function calcEval() {
+      try {
+        if (/^[0-9+\-*/(). ]+$/.test(calcBuf)) {
+          calcBuf = String(Function('"use strict";return (' + calcBuf + ')')());
+        }
+      } catch { calcBuf = '0'; }
+      calcRender();
+    }
+    function sendToAmount() {
+      document.getElementById('invAmt').value = parseFloat(document.getElementById('calcDisp').value) || 0;
+    }
+
+    window.addEventListener('keydown', (e) => {
+      const tag = (document.activeElement && document.activeElement.tagName) || '';
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (/^[0-9+\-*/.]$/.test(e.key)) calcKey(e.key);
+      else if (e.key === 'Enter') { e.preventDefault(); calcEval(); }
+      else if (e.key === 'Backspace') { calcBuf = calcBuf.slice(0, -1); calcRender(); }
+      else if (e.key === 'Escape') calcClear();
+    });
+
+    loadDashboard();
+  </script>
+</body>
+</html>
