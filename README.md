@@ -33,9 +33,10 @@ Each bill moves `RECEIVED → OCR_PARSED → RECONCILED → HELD / BLOCKED / PAI
 7. [Real-World Walkthroughs & API Payloads](#7-real-world-walkthroughs--api-payloads)
 8. [Setting Up, Running Offline, and Testing on Windows](#8-setting-up-running-offline-and-testing-on-windows)
 9. [Demo Script, Troubleshooting, and Guardrails](#9-demo-script-troubleshooting-and-guardrails)
-10. [Field Scenarios: Who Benefits and How](#11-field-scenarios-who-benefits-and-how)
-11. [Security, Privacy, and Failure-Mode Deep Dive](#12-security-privacy-and-failure-mode-deep-dive)
-12. [Database Schema & Maintenance Playbook](#13-database-schema--maintenance-playbook)
+10. [Field Scenarios: Who Benefits and How](#10-field-scenarios-who-benefits-and-how)
+11. [Security, Privacy, and Failure-Mode Deep Dive](#11-security-privacy-and-failure-mode-deep-dive)
+12. [Database Schema & Maintenance Playbook](#12-database-schema--maintenance-playbook)
+13. [Contributors](#13-each-contributiors-works)
 ---
 
 ## 1. The Story Behind KhataGuard
@@ -344,6 +345,13 @@ KhataGuard keeps its state in `data/khataguard.db` using SQLite WAL mode:
 * `suppliers` — Master supplier records, bank account numbers, IFSC codes, and `locked` flags.
 * `purchase_orders` — Expected PO amounts, supplier bindings, and status (`OPEN`).
 * `invoices` — Evaluated invoices, OCR metadata, quarantine flags, statuses, and decision reasons.
+
+## 13. each contributiors works
+
+1. **DhairyaNavale** :- Backend & Integration Lead ,main (integrates all),"app/main.py, app/rules_gate.py, app/audit.py, app/__init__.py, requirements.txt, DB resets/migrations",Direct force-pushes over teammates' unmerged branches
+2. **Aditya Patil** :- Frontend Developer,feat/frontend (from dev),static/index.html (and any UI assets/styles you add later),"app/rules_gate.py, app/audit.py, tests/"
+3. **Arnav Mhetre** :- Tester / QA,feat/tests (from dev),tests/test_rp1.py (and extra pytest cases/fixtures),"app/rules_gate.py, app/audit.py, static/index.html"
+4. **Ayush Yadav** :- Ops & Docs feat/ops-docs (from dev),"README.md", run_offline.ps1, .gitignore, data/uploads/.gitkeep (plus offline demo notes/deck prep)","app/*.py, tests/test_rp1.py"
 
 ### Safe Backup & Reset Commands
 
