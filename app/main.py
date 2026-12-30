@@ -1,3 +1,4 @@
+import csv
 import io
 import re
 import uuid
@@ -5,13 +6,14 @@ from pathlib import Path
 from typing import Optional
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from app.audit import append_audit, get_audit_log, verify_audit_chain
 from app.rules_gate import (
     get_budget_cap,
+    get_conn,
     get_weekly_spent,
     init_db,
     list_invoices,
@@ -28,8 +30,9 @@ UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
 init_db()
 
-app = FastAPI(title="KhataGuard RP-1 (Sandbox)", version="1.0.0")
+app = FastAPI(title="KhataGuard RP-1 (Sandbox)", version="1.1.0")
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+
 
 class InvoiceIn(BaseModel):
     invoice_id: str
@@ -39,15 +42,22 @@ class InvoiceIn(BaseModel):
     bank_account: Optional[str] = None
     due_date: Optional[str] = None
 
+
 class BudgetIn(BaseModel):
     weekly_budget_cap: float
 
+
+class DecisionNoteIn(BaseModel):
+    note: Optional[str] = None
+
+
 @app.get("/")
 def serve_ui():
-    index_path = STATIC_DIR / "index.html"
+    index_path = STATIC_DIR / "index_merged.html"
     if not index_path.exists():
         raise HTTPException(status_code=404, detail="UI not found")
     return FileResponse(str(index_path))
+
 
 @app.get("/api/health")
 def health():
@@ -58,6 +68,7 @@ def health():
         "weekly_spent": get_weekly_spent(),
         "audit_chain": verify_audit_chain(),
     }
+
 
 @app.get("/api/dashboard")
 def dashboard():
@@ -71,11 +82,15 @@ def dashboard():
         "audit_chain": verify_audit_chain(),
     }
 
+
 @app.post("/api/budget")
 def update_budget(data: BudgetIn):
+    if data.weekly_budget_cap < 0:
+        raise HTTPException(status_code=400, detail="Weekly budget cap cannot be negative")
     cap = set_budget_cap(data.weekly_budget_cap)
-    append_audit("UPDATE_BUDGET", {"weekly_budget_cap": cap})
+    append_audit("UPDATE_BUDGET", {"weekly_budget_cap": cap}, actor="owner")
     return {"weekly_budget_cap": cap}
+
 
 @app.post("/api/invoices")
 def create_invoice(inv: InvoiceIn):
@@ -91,6 +106,42 @@ def create_invoice(inv: InvoiceIn):
     )
     append_audit("PROCESS_INVOICE", result)
     return result
+
+
+def _set_invoice_status(invoice_id: str, new_status: str, action: str, note: Optional[str]) -> dict:
+    with get_conn() as conn:
+        row = conn.execute(
+            "SELECT invoice_id, status, reason, amount FROM invoices WHERE invoice_id = ?",
+            (invoice_id,),
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail=f"Invoice {invoice_id} not found")
+        reason = f"{action.title()} by owner" + (f": {note}" if note else "")
+        conn.execute(
+            "UPDATE invoices SET status = ?, reason = ? WHERE invoice_id = ?",
+            (new_status, reason, invoice_id),
+        )
+        conn.commit()
+    payload = {
+        "invoice_id": invoice_id,
+        "previous_status": row["status"],
+        "status": new_status,
+        "amount": row["amount"],
+        "note": note or "",
+    }
+    entry = append_audit(f"OWNER_{action.upper()}", payload, actor="owner")
+    return {"invoice_id": invoice_id, "status": new_status, "reason": reason, "audit_entry": entry}
+
+
+@app.post("/api/invoices/{invoice_id}/approve")
+def approve_invoice(invoice_id: str, body: Optional[DecisionNoteIn] = None):
+    return _set_invoice_status(invoice_id, "APPROVED_SANDBOX", "approve", body.note if body else None)
+
+
+@app.post("/api/invoices/{invoice_id}/reject")
+def reject_invoice(invoice_id: str, body: Optional[DecisionNoteIn] = None):
+    return _set_invoice_status(invoice_id, "REJECTED", "reject", body.note if body else None)
+
 
 def _extract_scan_draft(file_bytes: bytes, filename: str, lang_hint: str) -> dict:
     ocr_text = ""
@@ -122,6 +173,7 @@ def _extract_scan_draft(file_bytes: bytes, filename: str, lang_hint: str) -> dic
         "ocr_confidence": confidence,
     }
 
+
 @app.post("/api/invoices/upload")
 async def upload_invoice(
     file: UploadFile = File(...),
@@ -142,17 +194,34 @@ async def upload_invoice(
         source="ocr_upload",
         raw_text=draft["raw_text"],
         ocr_confidence=draft["ocr_confidence"],
-        verified=False,  # Always quarantined until confirmed
+        verified=False,
     )
     append_audit("UPLOAD_INVOICE_SCAN", {"filename": safe_name, **result})
     return result
 
+
 @app.get("/api/audit")
-def audit_entries(limit: int = 50):
+def audit_entries(limit: int = 100):
     return {
         "chain_status": verify_audit_chain(),
         "entries": get_audit_log(limit=limit),
     }
+
+
+@app.get("/api/audit/export.csv")
+def export_audit_csv():
+    entries = get_audit_log(limit=500)
+    buf = io.StringIO()
+    writer = csv.DictWriter(buf, fieldnames=["id", "ts", "action", "actor", "prev_hash", "entry_hash", "payload_json"])
+    writer.writeheader()
+    for e in entries:
+        writer.writerow({k: e.get(k, "") for k in writer.fieldnames})
+    return PlainTextResponse(
+        content=buf.getvalue(),
+        media_type="text/csv",
+        headers={"Content-Disposition": "attachment; filename=khataguard_audit.csv"},
+    )
+
 
 @app.post("/api/replay-rp1")
 def replay_rp1_scenarios():
@@ -166,7 +235,7 @@ def replay_rp1_scenarios():
             "due_date": "2027-01-15",
         },
         {
-            "invoice_id": "RP1-OK-001",  # Duplicate
+            "invoice_id": "RP1-OK-001",
             "po_id": "PO-101",
             "supplier_id": "SUP-001",
             "amount": 12500.0,
@@ -174,7 +243,7 @@ def replay_rp1_scenarios():
             "due_date": "2027-01-15",
         },
         {
-            "invoice_id": "RP1-EXPIRED-002",  # Expired / past due date
+            "invoice_id": "RP1-EXPIRED-002",
             "po_id": "PO-102",
             "supplier_id": "SUP-002",
             "amount": 8000.0,
@@ -182,7 +251,7 @@ def replay_rp1_scenarios():
             "due_date": "2025-01-01",
         },
         {
-            "invoice_id": "RP1-BANKLOCK-003",  # Payee bank lock mismatch
+            "invoice_id": "RP1-BANKLOCK-003",
             "po_id": "PO-102",
             "supplier_id": "SUP-002",
             "amount": 8000.0,
@@ -190,7 +259,7 @@ def replay_rp1_scenarios():
             "due_date": "2027-01-15",
         },
         {
-            "invoice_id": "RP1-BUDGET-004",  # Exceeds weekly budget
+            "invoice_id": "RP1-BUDGET-004",
             "po_id": "PO-103",
             "supplier_id": "SUP-001",
             "amount": 45000.0,
