@@ -53,7 +53,7 @@ class DecisionNoteIn(BaseModel):
 
 @app.get("/")
 def serve_ui():
-    index_path = STATIC_DIR / "index_merged.html"
+    index_path = STATIC_DIR / "index.html"
     if not index_path.exists():
         raise HTTPException(status_code=404, detail="UI not found")
     return FileResponse(str(index_path))
