@@ -42,14 +42,11 @@ class InvoiceIn(BaseModel):
     bank_account: Optional[str] = None
     due_date: Optional[str] = None
 
-
 class BudgetIn(BaseModel):
     weekly_budget_cap: float
 
-
 class DecisionNoteIn(BaseModel):
     note: Optional[str] = None
-
 
 @app.get("/")
 def serve_ui():
@@ -57,7 +54,6 @@ def serve_ui():
     if not index_path.exists():
         raise HTTPException(status_code=404, detail="UI not found")
     return FileResponse(str(index_path))
-
 
 @app.get("/api/health")
 def health():
@@ -68,7 +64,6 @@ def health():
         "weekly_spent": get_weekly_spent(),
         "audit_chain": verify_audit_chain(),
     }
-
 
 @app.get("/api/dashboard")
 def dashboard():
@@ -82,7 +77,6 @@ def dashboard():
         "audit_chain": verify_audit_chain(),
     }
 
-
 @app.post("/api/budget")
 def update_budget(data: BudgetIn):
     if data.weekly_budget_cap < 0:
@@ -90,7 +84,6 @@ def update_budget(data: BudgetIn):
     cap = set_budget_cap(data.weekly_budget_cap)
     append_audit("UPDATE_BUDGET", {"weekly_budget_cap": cap}, actor="owner")
     return {"weekly_budget_cap": cap}
-
 
 @app.post("/api/invoices")
 def create_invoice(inv: InvoiceIn):
@@ -106,7 +99,6 @@ def create_invoice(inv: InvoiceIn):
     )
     append_audit("PROCESS_INVOICE", result)
     return result
-
 
 def _set_invoice_status(invoice_id: str, new_status: str, action: str, note: Optional[str]) -> dict:
     with get_conn() as conn:
@@ -132,16 +124,13 @@ def _set_invoice_status(invoice_id: str, new_status: str, action: str, note: Opt
     entry = append_audit(f"OWNER_{action.upper()}", payload, actor="owner")
     return {"invoice_id": invoice_id, "status": new_status, "reason": reason, "audit_entry": entry}
 
-
 @app.post("/api/invoices/{invoice_id}/approve")
 def approve_invoice(invoice_id: str, body: Optional[DecisionNoteIn] = None):
     return _set_invoice_status(invoice_id, "APPROVED_SANDBOX", "approve", body.note if body else None)
 
-
 @app.post("/api/invoices/{invoice_id}/reject")
 def reject_invoice(invoice_id: str, body: Optional[DecisionNoteIn] = None):
     return _set_invoice_status(invoice_id, "REJECTED", "reject", body.note if body else None)
-
 
 def _extract_scan_draft(file_bytes: bytes, filename: str, lang_hint: str) -> dict:
     ocr_text = ""
@@ -173,7 +162,6 @@ def _extract_scan_draft(file_bytes: bytes, filename: str, lang_hint: str) -> dic
         "ocr_confidence": confidence,
     }
 
-
 @app.post("/api/invoices/upload")
 async def upload_invoice(
     file: UploadFile = File(...),
@@ -199,14 +187,12 @@ async def upload_invoice(
     append_audit("UPLOAD_INVOICE_SCAN", {"filename": safe_name, **result})
     return result
 
-
 @app.get("/api/audit")
 def audit_entries(limit: int = 100):
     return {
         "chain_status": verify_audit_chain(),
         "entries": get_audit_log(limit=limit),
     }
-
 
 @app.get("/api/audit/export.csv")
 def export_audit_csv():
@@ -221,7 +207,6 @@ def export_audit_csv():
         media_type="text/csv",
         headers={"Content-Disposition": "attachment; filename=khataguard_audit.csv"},
     )
-
 
 @app.post("/api/replay-rp1")
 def replay_rp1_scenarios():
