@@ -169,6 +169,72 @@
     .btn-row button { margin-top: 0; }
     .cap-row { display: flex; gap: 8px; }
     .cap-row button { width: auto; }
+  
+  .audit-wrap {
+  overflow-x: auto;
+  max-height: 70vh;
+  border: 1px solid #d0d7de;
+  border-radius: 10px;
+  font-family: system-ui, -apple-system, sans-serif;
+  }
+
+  .audit-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  }
+
+  .audit-table th {
+  position: sticky;
+  top: 0;
+  background: #f6f8fa;
+  text-align: left;
+  padding: 10px 12px;
+  border-bottom: 1px solid #d0d7de;
+  z-index: 1;
+  }
+
+  .audit-table td {
+  padding: 9px 12px;
+  border-bottom: 1px solid #eaeef2;
+  vertical-align: top;
+  }
+
+  .audit-table tbody tr:hover {
+  background: #f6f8fa;
+  }
+
+  .hash, .id-col, .ts-col {
+  font-family: ui-monospace, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  }
+
+  .hash {
+  max-width: 14ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  }
+
+  .badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  }
+
+  .badge-blocked { background: #ffebe9; color: #cf222e; }
+  .badge-approved { background: #dafbe1; color: #1a7f37; }
+  .badge-unverified { background: #fff8c5; color: #9a6700; }
+
+  .payload-box {
+  max-width: 36ch;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 12px;
+  }
   </style>
 </head>
 <body>
@@ -292,6 +358,23 @@
         <div id="masterSummary" class="small" style="margin-top:10px"></div>
       </div>
     </aside>
+  </div>
+
+    <div class="audit-wrap">
+    <table class="audit-table">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Time</th>
+          <th>Action</th>
+          <th>Status</th>
+          <th>Prev Hash</th>
+          <th>Entry Hash</th>
+          <th>Payload</th>
+        </tr>
+      </thead>
+      <tbody id="audit-rows"></tbody>
+    </table>
   </div>
 
   <script>
