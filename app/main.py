@@ -1,12 +1,13 @@
 import csv
 import io
+import json
 import re
 import uuid
 from pathlib import Path
 from typing import Optional
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse, PlainTextResponse
+from fastapi.responses import FileResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -32,7 +33,6 @@ init_db()
 
 app = FastAPI(title="KhataGuard RP-1 (Sandbox)", version="1.1.0")
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
-
 
 class InvoiceIn(BaseModel):
     invoice_id: str
@@ -194,17 +194,48 @@ def audit_entries(limit: int = 100):
         "entries": get_audit_log(limit=limit),
     }
 
+def build_audit_csv(rows) -> bytes:
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow([
+        "id", "ts", "action", "actor",
+        "status", "invoice_id", "amount", "reason",
+        "prev_hash", "entry_hash", "payload_json",
+    ])
+    for r in rows:
+        row_dict = dict(r) if not isinstance(r, dict) else r
+        raw_payload = row_dict.get("payload_json") or "{}"
+        try:
+            payload = json.loads(raw_payload)
+        except Exception:
+            payload = {}
+        writer.writerow([
+            row_dict.get("id", ""),
+            row_dict.get("ts", ""),
+            row_dict.get("action", ""),
+            row_dict.get("actor", ""),
+            payload.get("status", ""),
+            payload.get("invoice_id", ""),
+            payload.get("amount", ""),
+            payload.get("reason", ""),
+            row_dict.get("prev_hash", ""),
+            row_dict.get("entry_hash", ""),
+            raw_payload,
+        ])
+    return ("\ufeff" + buf.getvalue()).encode("utf-8")
+
 @app.get("/api/audit/export.csv")
 def export_audit_csv():
     entries = get_audit_log(limit=500)
+    fieldnames = ["id", "ts", "action", "actor", "prev_hash", "entry_hash", "payload_json"]
     buf = io.StringIO()
-    writer = csv.DictWriter(buf, fieldnames=["id", "ts", "action", "actor", "prev_hash", "entry_hash", "payload_json"])
+    writer = csv.DictWriter(buf, fieldnames=fieldnames)
     writer.writeheader()
     for e in entries:
-        writer.writerow({k: e.get(k, "") for k in writer.fieldnames})
-    return PlainTextResponse(
-        content=buf.getvalue(),
-        media_type="text/csv",
+        writer.writerow({k: e.get(k, "") for k in fieldnames})
+    return Response(
+        content=("\ufeff" + buf.getvalue()).encode("utf-8"),
+        media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": "attachment; filename=khataguard_audit.csv"},
     )
 
