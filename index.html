@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KhataGuard (Sandbox)</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header>
+    <div>
+      <h1>KhataGuard</h1>
+      <div class="small" id="chainBadge">Audit Chain: checking...</div>
+    </div>
+    <div class="header-right">
+      <select id="langSelect" aria-label="Language">
+        <option value="en">English</option>
+        <option value="hi">हिन्दी</option>
+        <option value="mr">मराठी</option>
+      </select>
+      <span class="sandbox-pill">SANDBOX — No Live Money Movement</span>
+    </div>
+  </header>
+
+  <div id="notice" class="notice" role="status"></div>
+
+  <div class="container">
+    <main>
+      <div class="kpi-row">
+        <div class="kpi"><div class="small" data-label="cap">Weekly Budget Cap</div><div class="val" id="kpiCap">₹0</div></div>
+        <div class="kpi"><div class="small" data-label="spent">Approved (Sandbox)</div><div class="val" id="kpiSpent">₹0</div></div>
+        <div class="kpi"><div class="small" data-label="left">Remaining</div><div class="val" id="kpiRem">₹0</div></div>
+      </div>
+
+      <div class="tabs">
+        <button type="button" class="tab-btn active" data-tab="queue" data-label="bills">Invoice &amp; PO Queue</button>
+        <button type="button" class="tab-btn" data-tab="upload" data-label="upload">OCR / Photo Intake</button>
+        <button type="button" class="tab-btn" data-tab="audit" data-label="audit">Audit Log</button>
+      </div>
+
+      <section id="tab-queue" class="card">
+        <h3 data-label="submitTitle">Submit Invoice (Rules Gate + Sandbox Beneficiary Lock)</h3>
+        <form id="billForm">
+          <div class="grid-2">
+            <div><label for="invId">Invoice ID</label><input id="invId" required placeholder="INV-2026-001" /></div>
+            <div><label for="poId">PO ID</label><input id="poId" placeholder="PO-101" /></div>
+            <div><label for="supId">Supplier ID</label><input id="supId" placeholder="SUP-001" /></div>
+            <div><label for="invAmt">Amount (₹)</label><input id="invAmt" type="number" min="0.01" step="0.01" required placeholder="12500" /></div>
+            <div><label for="bankAcc">Bank Account (Sandbox Lock)</label><input id="bankAcc" placeholder="123456789012" /></div>
+            <div><label for="dueDate">Due / Expiry Date</label><input id="dueDate" type="date" /></div>
+          </div>
+          <button type="submit" class="primary" data-label="runSave">Run &amp; Save</button>
+          <button type="button" class="secondary" id="replayBtn">Run 5-Case Replay</button>
+        </form>
+
+        <h3 style="margin-top:20px" data-label="processed">Processed Invoices</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>ID</th><th>PO</th><th>Amount</th><th>Status</th><th>Reason</th></tr></thead>
+            <tbody id="invTable"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="tab-upload" class="card" hidden>
+        <h3 data-label="upload">Indian Bill / Photo Upload (Quarantined as UNVERIFIED)</h3>
+        <p class="small">English, Hindi, Marathi scans/photos stay <b>UNVERIFIED</b> until manually checked against PO and payee details.</p>
+        <div class="grid-2">
+          <div>
+            <label for="langHint">Language Hint</label>
+            <select id="langHint">
+              <option value="auto">Auto (eng+hin+mar)</option>
+              <option value="eng">English</option>
+              <option value="hin">Hindi</option>
+              <option value="mar">Marathi</option>
+            </select>
+          </div>
+          <div><label for="upPoId">Optional PO ID</label><input id="upPoId" placeholder="PO-101" /></div>
+        </div>
+        <div style="margin-top:10px">
+          <label for="scanFile">Select Image / Camera Photo</label>
+          <input id="scanFile" type="file" accept="image/*" capture="environment" />
+        </div>
+        <button type="button" class="primary" id="uploadBtn">Upload &amp; Quarantine Draft</button>
+        <p id="uploadMsg" class="small" style="margin-top:8px"></p>
+      </section>
+
+      <section id="tab-audit" class="card" hidden>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+          <h3 style="margin:0">Immutable SHA-256 Audit Log</h3>
+          <a href="/api/audit/export.csv" style="color:var(--accent);font-size:13px;font-weight:700">Export CSV ↓</a>
+        </div>
+        <div class="audit-wrap">
+          <table class="audit-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Time</th>
+                <th>Action</th>
+                <th>Status</th>
+                <th>Prev Hash</th>
+                <th>Entry Hash</th>
+                <th>Payload</th>
+              </tr>
+            </thead>
+            <tbody id="audit-rows"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <aside>
+      <div class="card">
+        <h3>Calculator</h3>
+        <input id="calcDisp" class="calc-display" readonly value="0" aria-label="Calculator display" />
+        <div class="calc-grid" id="calcGrid">
+          <button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="/">/</button>
+          <button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="*">*</button>
+          <button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k="-">-</button>
+          <button type="button" data-k="0">0</button><button type="button" data-k=".">.</button><button type="button" id="calcClearBtn">C</button><button type="button" data-k="+">+</button>
+        </div>
+        <button type="button" class="primary" id="calcEvalBtn">= Calculate</button>
+        <button type="button" class="secondary" id="calcCopyBtn">Copy to Invoice Amount</button>
+      </div>
+
+      <div class="card">
+        <h3 data-label="waiting">Needs Your Approval</h3>
+        <div id="pendingList" class="small">Nothing waiting.</div>
+      </div>
+
+      <div class="card">
+        <h3>Weekly Budget Cap</h3>
+        <div class="cap-row">
+          <input id="capInput" type="number" min="0" step="100" placeholder="50000" />
+          <button type="button" id="saveCapBtn">Save</button>
+        </div>
+        <div id="masterSummary" class="small" style="margin-top:10px"></div>
+      </div>
+    </aside>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
